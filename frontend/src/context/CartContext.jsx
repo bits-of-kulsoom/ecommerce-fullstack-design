@@ -1,78 +1,66 @@
 // src/context/CartContext.jsx
-import { createContext, useState, useEffect, useContext } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 
-const CartContext = createContext(null);
+const CartContext = createContext();
+
+export const useCart = () => useContext(CartContext);
 
 export const CartProvider = ({ children }) => {
-  // Read baseline initial state array out of local cache memory array
-  const [cartItems, setCartItems] = useState(() => {
-    const cachedItems = localStorage.getItem('cart');
-    return cachedItems ? JSON.parse(cachedItems) : [];
+  // 👉 STRATEGY: Initialize state straight out of localStorage so it survives page reloads
+  const [cart, setCart] = useState(() => {
+    const savedCart = localStorage.getItem('ecommerce_cart');
+    return savedCart ? JSON.parse(savedCart) : [];
   });
 
-  // Always keep localStorage updated whenever the cart state changes
+  // 👉 STRATEGY: Whenever the cart changes, sync it right back to localStorage
   useEffect(() => {
-    localStorage.setItem('cart', JSON.stringify(cartItems));
-  }, [cartItems]);
+    localStorage.setItem('ecommerce_cart', JSON.stringify(cart));
+  }, [cart]);
 
-  // Add Item or increment quantity if match criteria is identical
-  const addToCart = (product, selectedColor = 'Default', selectedSize = 'Standard') => {
-    setCartItems((prevItems) => {
-      // Check if item with exact same parameters already exists inside the cart array
-      const existingIndex = prevItems.findIndex(
-        (item) => item._id === product._id && item.color === selectedColor && item.size === selectedSize
-      );
-
-      if (existingIndex > -1) {
-        // If it exists, copy array and increment target element quantity counter
-        const updatedItems = [...prevItems];
-        updatedItems[existingIndex].qty += 1;
-        return updatedItems;
+  // 1. ADD TO CART FUNCTION
+  const addToCart = (product) => {
+    setCart((prevCart) => {
+      // Check if item already exists in the cart structure
+      const existingItem = prevCart.find((item) => item.id === product.id);
+      
+      if (existingItem) {
+        // If it exists, just increment the quantity
+        return prevCart.map((item) =>
+          item.id === product.id ? { ...item, qty: item.qty + 1 } : item
+        );
       }
-
-      // If it's a completely new unique combination entry, append it
-      return [...prevItems, { ...product, qty: 1, color: selectedColor, size: selectedSize }];
+      // If it's a completely new item, push it to the array stack
+      return [...prevCart, product];
     });
   };
 
-  // Change quantity value based on direct user input adjustments (like the selectors in your UI)
-  const updateQuantity = (productId, color, size, targetQuantity) => {
-    if (targetQuantity < 1) return;
-    setCartItems((prevItems) =>
-      prevItems.map((item) =>
-        item._id === productId && item.color === color && item.size === size
-          ? { ...item, qty: Number(targetQuantity) }
-          : item
+  // 2. REMOVE FROM CART FUNCTION
+  const removeFromCart = (productId) => {
+    setCart((prevCart) => prevCart.filter((item) => item.id !== productId));
+  };
+
+  // 3. UPDATE QUANTITY FUNCTION
+  const updateQuantity = (productId, newQty) => {
+    setCart((prevCart) =>
+      prevCart.map((item) =>
+        item.id === productId ? { ...item, qty: Number(newQty) } : item
       )
     );
   };
 
-  // Remove individual target specific item row entirely
-  const removeFromCart = (productId, color, size) => {
-    setCartItems((prevItems) =>
-      prevItems.filter((item) => !(item._id === productId && item.color === color && item.size === size))
-    );
+  // 4. GET TOTAL ITEM COUNT (For the Header badge overlay)
+  const getCartCount = () => {
+    return cart.reduce((total, item) => total + item.qty, 0);
   };
 
-  // Clear everything out completely
-  const clearCart = () => setCartItems([]);
-
-  // DYNAMIC CALCULATORS (Directly matches the financial numbers side-bar in your UI mockup)
-  const getSubtotal = () => cartItems.reduce((acc, item) => acc + item.price * item.qty, 0);
-  const getCartCount = () => cartItems.reduce((acc, item) => acc + item.qty, 0);
-  
-  const getTaxEstimation = () => getSubtotal() * 0.05; // 5% mock calculation metric
-  const getShippingCost = () => (getSubtotal() > 100 || getCartCount() === 0 ? 0 : 10.00); // Free delivery condition match
-  const getTotalCost = () => getSubtotal() + getTaxEstimation() + getShippingCost();
+  // 5. CLEAR ENTIRE CART
+  const clearCart = () => {
+    setCart([]);
+  };
 
   return (
-    <CartContext.Provider value={{
-      cartItems, addToCart, updateQuantity, removeFromCart, clearCart,
-      getCartCount, getSubtotal, getTaxEstimation, getShippingCost, getTotalCost
-    }}>
+    <CartContext.Provider value={{ cart, addToCart, removeFromCart, updateQuantity, getCartCount, clearCart }}>
       {children}
     </CartContext.Provider>
   );
 };
-
-export const useCart = () => useContext(CartContext);

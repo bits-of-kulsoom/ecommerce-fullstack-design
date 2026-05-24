@@ -1,39 +1,59 @@
 // controllers/product.controller.js
 import Product from '../models/product.model.js';
 import { uploadToCloudinary } from '../config/cloudinary.js';
-
-// @desc    get all products or filter search
-// @route   GET /api/products
+ 
+// controllers/product.controller.js
 export const getAllProducts = async (req, res) => {
   try {
-    // Add page and limit to your destructured query
-    const { keyword, category, page = 1, limit = 20 } = req.query;
+    const { keyword, category, brand, minPrice, maxPrice, page = 1, limit = 20 } = req.query;
     let queryOptions = {};
 
-    if (keyword) {
-      queryOptions.name = { $regex: keyword, $options: 'i' }; 
+    // 1. ROBUST KEYWORD MATCHING
+    if (keyword && keyword.trim() !== '') {
+      const sanitizedKeyword = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').trim();
+      const words = sanitizedKeyword.split(/\s+/);
+      const regexConditions = words.map(word => ({
+        $or: [
+          { name: { $regex: word, $options: 'i' } },
+          { brand: { $regex: word, $options: 'i' } },
+          { description: { $regex: word, $options: 'i' } }
+        ]
+      }));
+      queryOptions.$and = regexConditions;
     }
-    if (category) {
+
+    // 2. CATEGORY MATCHING
+    if (category && category !== 'all') {
       queryOptions.category = category.toLowerCase();
     }
 
-    // Calculate how many items to skip based on the page number
-    const skip = (page - 1) * limit;
+    // 3. BRAND MATCHING (Supports multiple comma-separated brands)
+    if (brand) {
+      const brandArray = brand.split(',').map(b => b.trim());
+      // Case-insensitive exact match for each selected brand
+      queryOptions.brand = { $in: brandArray.map(b => new RegExp(`^${b}$`, 'i')) };
+    }
 
-    // 1. Get the TRUE total count of documents matching the query
-    const totalCount = await Product.countDocuments(queryOptions);
-    
-    // 2. Fetch only the 20 items for the current page
-    const products = await Product.find(queryOptions).skip(skip).limit(Number(limit));
-    
-    // Send both back
+    // 4. PRICE RANGE MATCHING
+    if (minPrice || maxPrice) {
+      queryOptions.price = {};
+      if (minPrice) queryOptions.price.$gte = Number(minPrice);
+      if (maxPrice) queryOptions.price.$lte = Number(maxPrice);
+    }
+
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+
+    const [totalCount, products] = await Promise.all([
+      Product.countDocuments(queryOptions),
+      Product.find(queryOptions).sort({ createdAt: -1 }).skip(skip).limit(parseInt(limit))
+    ]);
+
     res.status(200).json({ success: true, totalCount, products });
   } catch (error) {
-    console.error('Error fetching products:', error);
+    console.error('❌ Search error:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 };
-
 // @desc    get single product details
 // @route   GET /api/products/:id
 export const getProductById = async (req, res) => {

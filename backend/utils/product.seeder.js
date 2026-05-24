@@ -57,7 +57,7 @@ const sampleProducts = [
 const seedProducts = async () => {
   try {
     // connect using our URI constant from the env file
-    await mongoose.connect(process.env.MONGO_URI);
+    await mongoose.connect("mongodb+srv://kulsoomijaz:kulsoom_123@cluster0.jizutlo.mongodb.net/Ecommerce");
     console.log('mongodb connection established for seeding');
 
     // clear out anything already there so we don't duplicate items

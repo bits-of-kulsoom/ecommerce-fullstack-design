@@ -2,7 +2,7 @@
 import mongoose from 'mongoose';
 import { v2 as cloudinary } from 'cloudinary';
 import dotenv from 'dotenv';
-import Product from '../models/product.model.js';
+import Product from './models/product.model.js';
 
 dotenv.config({ path: './.env' });
 
@@ -155,10 +155,10 @@ const furnitureProducts = [
     stock: 200
   }
 ];
-
+  
 const seedFurniture = async () => {
   try {
-    await mongoose.connect(process.env.MONGO_URI);
+    await mongoose.connect("mongodb+srv://kulsoomijaz:kulsoom_123@cluster0.jizutlo.mongodb.net/Ecommerce");
     console.log('🔗 Connected to DB. Initiating Furniture Migration...');
 
     // Safety: ONLY delete furniture items so we don't kill the Tech products we just uploaded

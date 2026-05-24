@@ -1,7 +1,7 @@
 // config/cloudinary.js
 import { v2 as cloudinary } from 'cloudinary';
 import multer from 'multer';
-
+ 
 // tie your backend node code straight to your cloudinary account
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
